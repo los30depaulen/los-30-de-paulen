@@ -317,13 +317,13 @@
       }
     }
   }
-  function showSettings(reminder) {
+  function showSettings() {
     if (cloudMode && (!cloudReady || opening)) return;
     render();
     $('#reset-confirm').hidden = true;
     if (!settingsDialog.open) settingsDialog.showModal();
     settingsDialog.scrollTop = 0;
-    if (reminder) $('#reminder-section').scrollIntoView({block:'start', behavior:'smooth'});
+    $('#reminder-section').scrollIntoView({block:'start', behavior:'smooth'});
   }
 
   grid.addEventListener('click', (event) => {
@@ -370,8 +370,7 @@
     else state.favorites.push(currentId);
     saveState(); updateFavorite(); render();
   });
-  $('#settings-button').addEventListener('click', () => showSettings(false));
-  $('#reminder-button').addEventListener('click', () => showSettings(true));
+  $('#reminder-button').addEventListener('click', showSettings);
   document.querySelectorAll('input[name="mode"]').forEach((radio) => radio.addEventListener('change', () => {
     if (cloudMode) return;
     if (!storageWarning) readState();

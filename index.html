@@ -22,7 +22,7 @@
   <script src="story-media.js?v=2" defer></script>
   <script src="paulen-cloud-config.js" defer></script>
   <script src="paulen-cloud.js" defer></script>
-  <script src="app.js?v=2" defer></script>
+  <script src="app.js?v=3" defer></script>
 </head>
 <body class="is-entering">
   <div id="splash" class="splash" role="region" aria-label="Introducción de Paulen">
@@ -51,8 +51,7 @@
     <header class="header">
       <button class="wordmark" id="brand-button" aria-label="Volver al inicio"><img src="assets/paulen-wordmark.png" alt="Paulen"></button>
       <div class="header-actions" data-cloud-private>
-        <button class="icon-button" id="reminder-button" aria-label="Recordatorios"><img src="assets/icons/bell.svg" alt="" width="19" height="19"></button>
-        <button class="icon-button" id="settings-button" aria-label="Ajustes"><img src="assets/icons/sliders.svg" alt="" width="19" height="19"></button>
+        <button class="icon-button" id="reminder-button" aria-label="Recordatorios" aria-haspopup="dialog" aria-controls="settings-dialog"><img src="assets/icons/bell.svg" alt="" width="19" height="19"></button>
       </div>
     </header>
     <section class="cloud-login" id="cloud-login" aria-labelledby="cloud-title" hidden>
