@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es" data-cloud-required>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f3ee">
+  <meta name="description" content="Paulen. Un poquito de nosotras, cada día.">
+  <title>Paulen · Un poquito de nosotras</title>
+  <link rel="icon" href="assets/paulen-icon.png" sizes="512x512" type="image/png">
+  <link rel="apple-touch-icon" href="assets/paulen-icon.png">
+  <link rel="manifest" href="app.webmanifest">
+  <link rel="preload" as="image" href="assets/paulen-wordmark.png">
+  <link rel="stylesheet" href="style.css">
+  <script src="engine.js" defer></script>
+
+
+
+  <script src="calendar.js" defer></script>
+  <script src="intro.js" defer></script>
+  <script src="story.js" defer></script>
+  <script src="story-framing.js" defer></script>
+  <script src="story-media.js" defer></script>
+  <script src="paulen-cloud-config.js" defer></script>
+  <script src="paulen-cloud.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body class="is-entering">
+  <div id="splash" class="splash" role="region" aria-label="Introducción de Paulen">
+    <div class="splash-content is-preparing">
+      <div class="splash-art" aria-hidden="true">
+        <svg class="splash-still" viewBox="-111 0 818 475">
+          <image href="assets/intro-dino.png" x="141.23" y="-271.22" width="669.81" height="1004.71" preserveAspectRatio="none"/>
+        </svg>
+        <video class="splash-video" src="assets/intro-video.mp4" width="960" height="540" preload="metadata" playsinline muted disablepictureinpicture></video>
+        <svg class="splash-letters" viewBox="-111 0 818 475">
+          <image class="splash-letter" href="assets/intro-p.svg" x="20" y="64" width="107.5" height="132.4"/>
+          <image class="splash-letter" href="assets/intro-a.svg" x="126.2" y="100.7" width="92.4" height="95.7"/>
+          <image class="splash-letter" href="assets/intro-u.svg" x="228.1" y="100.9" width="90.2" height="95.5"/>
+          <image class="splash-letter" href="assets/intro-e.svg" x="390" y="101" width="88.2" height="96.4"/>
+          <image class="splash-letter" href="assets/intro-n.svg" x="486.5" y="101.7" width="90" height="95.1"/>
+        </svg>
+      </div>
+      <span class="splash-subtitle">Un poquito de nosotras.</span>
+    </div>
+    <div class="splash-controls">
+      <button class="splash-sound" type="button" hidden>Silenciar</button>
+      <button class="splash-dismiss" type="button">Saltar</button>
+    </div>
+  </div>
+  <div class="mobile-page">
+    <header class="header">
+      <button class="wordmark" id="brand-button" aria-label="Volver al inicio"><img src="assets/paulen-wordmark.png" alt="Paulen"></button>
+      <div class="header-actions" data-cloud-private>
+        <button class="icon-button" id="reminder-button" aria-label="Recordatorios"><img src="assets/icons/bell.svg" alt="" width="19" height="19"></button>
+        <button class="icon-button" id="settings-button" aria-label="Ajustes"><img src="assets/icons/sliders.svg" alt="" width="19" height="19"></button>
+      </div>
+    </header>
+    <section class="cloud-login" id="cloud-login" aria-labelledby="cloud-title" hidden>
+      <h1 id="cloud-title">Para Paulen.</h1>
+      <form id="cloud-form">
+        <label for="cloud-email">Correo electrónico</label>
+        <input id="cloud-email" name="email" type="email" autocomplete="username" autocapitalize="none" required>
+        <label for="cloud-password">Contraseña</label>
+        <input id="cloud-password" name="password" type="password" autocomplete="current-password" required>
+        <button id="cloud-submit" type="submit" class="secondary-button">Entrar</button>
+      </form>
+      <p id="cloud-status" role="status" aria-live="polite"></p>
+    </section>
+    <main data-cloud-private>
+      <section class="home-intro" aria-labelledby="home-title">
+        <h1 id="home-title">Un poquito de<br><em>nosotras, cada día.</em></h1>
+        <p class="home-date"><time id="today-date" datetime="2026-11-17">Martes, 17 de noviembre</time></p>
+      </section>
+      <section class="collection" aria-label="Tus sorpresas">
+        <div class="collection-heading"><h2>elige uno.</h2><span id="opened-count">0 <span>/ 0</span></span></div>
+        <div class="collection-toolbar">
+          <div class="filters" role="group" aria-label="Filtrar sorpresas">
+            <button data-filter="all" aria-pressed="true">Todos</button>
+            <button data-filter="opened" aria-pressed="false">Abiertos</button>
+            <button data-filter="favorites" aria-pressed="false" aria-label="Favoritas"><img src="assets/icons/heart.svg" alt="" width="16" height="16"></button>
+          </div>
+          <button class="random-button" id="random-button" aria-label="Elegir una sorpresa al azar"><img src="assets/icons/shuffle.svg" alt="" width="19" height="19"></button>
+        </div>
+        <div class="category-row">
+          <span id="category-name">Categorías</span>
+          <div id="category-filters" class="category-filters" role="group" aria-label="Filtrar por categoría"></div>
+        </div>
+        <div id="surprise-grid" class="surprise-grid" aria-label="Las sorpresas disponibles"></div>
+        <div class="empty-state" id="empty-state" hidden><p id="empty-message"></p><button class="text-button" id="show-all">Ver todos</button></div>
+      </section>
+    </main>
+    <footer data-cloud-private><button class="text-button back-to-top" id="back-to-top" aria-label="Volver arriba"><img src="assets/icons/arrow-up.svg" alt="" width="20" height="20"></button></footer>
+  </div>
+
+  <dialog id="surprise-dialog" class="surprise-dialog" aria-label="Sorpresa a pantalla completa">
+    <div class="story-progress" id="story-progress" role="progressbar" aria-label="Tiempo de la historia" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="story-segment-fill" aria-hidden="true"></span></div>
+    <div class="dialog-heading story-heading"><div class="story-person"><span class="story-avatar" aria-hidden="true"></span><span id="story-category"></span></div><span id="surprise-title" class="sr-only"></span><button class="icon-button close-dialog" aria-label="Cerrar sorpresa" autofocus><img src="assets/icons/x.svg" alt="" width="23" height="23"></button></div>
+    <div class="message-paper" id="message-paper"><div id="story-media" class="story-media"></div></div>
+    <div class="story-bottom">
+      <div class="story-middle">
+        <div class="story-actions">
+          <button id="favorite-button" class="favorite-button" aria-label="Guardar en favoritas" aria-pressed="false"><img src="assets/icons/heart.svg" id="favorite-icon" alt="" width="23" height="23"></button>
+          <button id="share-button" class="story-share" type="button" aria-label="Compartir" title="Compartir" hidden><img src="assets/icons/share.svg" alt="" width="19" height="19"></button>
+          <button id="download-button" class="story-share" type="button" aria-label="Descargar" title="Descargar" hidden><img src="assets/icons/download.svg" alt="" width="19" height="19"></button>
+        </div>
+        <p id="opened-date"></p>
+        <p id="story-media-status" class="story-media-status" role="status"></p>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title">
+    <div class="dialog-heading"><h2 id="settings-title">A tu ritmo.</h2><button class="icon-button close-dialog" aria-label="Cerrar ajustes"><img src="assets/icons/x.svg" alt="" width="21" height="21"></button></div>
+    <fieldset class="mode-options"><legend>Las sorpresas</legend>
+      <label class="mode-option"><input type="radio" name="mode" value="demo"><span><strong>Todas <span class="tiny-badge">PRUEBA</span></strong><small>Abre las que quieras.</small></span></label>
+      <label class="mode-option"><input type="radio" name="mode" value="daily"><span><strong>Una al día</strong><small>Las abiertas se quedan contigo.</small></span></label>
+    </fieldset>
+    <section class="reminder-section" id="reminder-section"><h3>Recuérdamelo.</h3><label class="reminder-time" for="reminder-time">A las <input id="reminder-time" type="time" value="10:00" required></label><button class="secondary-button" id="calendar-button">Añadir al calendario</button><p class="settings-footnote">Importa el archivo y activa los avisos de tu calendario. Esta prueba no envía notificaciones propias.</p></section>
+    <button id="cloud-signout" class="text-button cloud-signout" type="button" hidden>Cerrar sesión</button>
+    <details class="about-demo"><summary>Sobre la prueba</summary><p>Fotos, vídeos y categorías de ejemplo. Tu progreso se guarda en este navegador. El modo diario permite una nueva al día, del 17/11/2026 al 16/11/2027, con hora de Madrid. Los días no se acumulan. Lo abierto hoy en prueba cuenta al activar el modo diario.</p><button class="text-button danger" id="reset-button">Empezar de nuevo</button><div id="reset-confirm" hidden><p>Se borrarán las abiertas y las favoritas de este navegador.</p><button class="secondary-button danger" id="confirm-reset">Borrar el progreso de prueba</button><button class="text-button" id="cancel-reset">Conservarlo</button></div></details>
+  </dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

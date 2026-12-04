@@ -1,0 +1,13 @@
+{
+  "name": "Paulen · Un poquito de nosotras",
+  "short_name": "Paulen",
+  "lang": "es",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f4f3ee",
+  "theme_color": "#f4f3ee",
+  "icons": [
+    { "src": "assets/paulen-icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/paulen-icon.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
