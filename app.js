@@ -106,6 +106,29 @@
     }
   }
 
+  function diagonalMemories(entries) {
+    const categoryIds = [...new Set(entries.map(({ categoryId }) => categoryId))]
+      .sort((a, b) => categoryById.get(a).tone - categoryById.get(b).tone || a.localeCompare(b));
+    if (categoryIds.length < 2) return entries;
+    const groups = categoryIds.map((id) => entries.filter(({ categoryId }) => categoryId === id));
+    const remaining = groups.map((group) => group.length);
+    // Reserve the available colors along diagonals in the fixed seven columns.
+    // Reserve categories, not individual memories, so filling an earlier gap
+    // never moves a later memory ahead of an earlier one in its category.
+    const slots = entries.map((_, index) => {
+      const group = (Math.floor(index / 7) + index % 7) % groups.length;
+      if (!remaining[group]) return -1;
+      remaining[group] -= 1;
+      return group;
+    });
+    const offsets = groups.map(() => 0);
+    return slots.map((slot) => {
+      const group = slot < 0 ? remaining.findIndex((count) => count > 0) : slot;
+      if (slot < 0) remaining[group] -= 1;
+      return groups[group][offsets[group]++];
+    });
+  }
+
   function render() {
     const count = memories.reduce((total, { id }) => total + Number(Object.hasOwn(state.opened, id)), 0);
     const firstUnopened = memories.find(({ id }) => !Object.hasOwn(state.opened, id));
@@ -118,13 +141,17 @@
     $('#today-date').dateTime = today;
     const fragment = document.createDocumentFragment();
     const favorites = new Set(state.favorites);
-    for (const memory of memories) {
-      if (activeCategory && memory.categoryId !== activeCategory) continue;
+    const visibleMemories = memories.filter(({ id, categoryId }) => {
+      if (activeCategory && categoryId !== activeCategory) return false;
+      const opened = Object.hasOwn(state.opened, id);
+      return !(activeFilter === 'unopened' && opened) && !(activeFilter === 'opened' && !opened) &&
+        !(activeFilter === 'favorites' && !favorites.has(id));
+    });
+    for (const memory of diagonalMemories(visibleMemories)) {
       const id = memory.id;
       const category = categoryById.get(memory.categoryId);
       const opened = Object.hasOwn(state.opened, id);
       const favorite = favorites.has(id);
-      if ((activeFilter === 'unopened' && opened) || (activeFilter === 'opened' && !opened) || (activeFilter === 'favorites' && !favorite)) continue;
       const allowed = opened || canOpenNew;
       const button = document.createElement('button');
       button.className = 'surprise-tile' + (opened ? ' opened' : '') + (favorite ? ' favorite' : '') + (!allowed ? ' unavailable' : '');

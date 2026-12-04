@@ -20,6 +20,13 @@
     avif: 'image/avif', gif: 'image/gif', jpeg: 'image/jpeg', jpg: 'image/jpeg',
     png: 'image/png', webp: 'image/webp', mp4: 'video/mp4', webm: 'video/webm'
   };
+  const loader = document.createElement('img');
+  loader.alt = '';
+  loader.className = 'story-loader';
+  loader.decoding = 'async';
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let loadingVisual = null;
+  let loaderFailed = false;
   let current = null;
   let shareTask = null;
   let waitingItem = null;
@@ -28,6 +35,22 @@
     status.textContent = message;
     status.hidden = !message;
   }
+
+  function stateLabel(message) {
+    const label = document.createElement('p');
+    label.className = 'story-loading';
+    label.textContent = message;
+    label.setAttribute('aria-hidden', 'true');
+    return label;
+  }
+
+  loader.addEventListener('error', () => {
+    loaderFailed = true;
+    if (loadingVisual === loader && loader.parentNode === host) {
+      loadingVisual = stateLabel(status.textContent);
+      loader.replaceWith(loadingVisual);
+    }
+  });
 
   function mediaUrl(value) {
     if (typeof value !== 'string' || !value.trim()) return null;
@@ -82,6 +105,7 @@
       previous.element.load();
     }
     host.replaceChildren();
+    loadingVisual = null;
     host.hidden = true;
     host.removeAttribute('aria-busy');
     delete dialog.dataset.storyFormat;
@@ -94,19 +118,30 @@
     updateSharingState();
   }
 
-  function showState(message, busy) {
-    clear();
-    const label = document.createElement('p');
-    label.className = 'story-loading';
-    label.textContent = message;
-    label.setAttribute('aria-hidden', 'true');
-    host.append(label);
+  function showFeedback(message, busy) {
+    const animate = busy && !reducedMotion.matches && !loaderFailed;
+    loadingVisual = animate ? loader : stateLabel(message);
+    if (animate && !loader.hasAttribute('src')) loader.src = 'assets/story-loader.webp';
+    host.append(loadingVisual);
     host.hidden = false;
     host.setAttribute('aria-busy', String(busy));
     // The live region is outside the busy media container, so loading/error
     // feedback remains available immediately to assistive technology.
     setStatus(message);
     status.classList.add('sr-only');
+  }
+
+  function finishLoading() {
+    loadingVisual?.remove();
+    loadingVisual = null;
+    host.setAttribute('aria-busy', 'false');
+    status.classList.remove('sr-only');
+    setStatus();
+  }
+
+  function showState(message, busy) {
+    clear();
+    showFeedback(message, busy);
     window.PaulenStories?.pause(loadingPause);
   }
 
@@ -128,9 +163,12 @@
     current = item;
     if (source.format === 'artwork') dialog.dataset.storyFormat = source.format;
     element.className = video ? 'story-video' : 'story-image';
+    // Keep video controls reachable if the browser waits for a tap before
+    // preloading metadata, as can happen on a mobile connection.
+    element.hidden = !video;
     element.addEventListener('error', () => {
       if (current !== item) return;
-      host.setAttribute('aria-busy', 'false');
+      finishLoading();
       element.hidden = true;
       shareButton.hidden = true;
       downloadButton.hidden = true;
@@ -146,7 +184,9 @@
       element.playsInline = true;
       element.preload = 'metadata';
       element.addEventListener('loadedmetadata', () => {
-        if (current === item) host.setAttribute('aria-busy', 'false');
+        if (current !== item) return;
+        finishLoading();
+        element.hidden = false;
       }, { once: true });
       element.setAttribute('aria-label', source.alt || source.title || 'Vídeo del recuerdo');
       const poster = mediaUrl(source.poster);
@@ -158,7 +198,8 @@
       window.PaulenStories?.pause(loadingPause);
       element.addEventListener('load', () => {
         if (current !== item) return;
-        host.setAttribute('aria-busy', 'false');
+        finishLoading();
+        element.hidden = false;
         if (source.format !== 'artwork' && /\.(png|webp)$/i.test(item.filename)) {
           const cutout = window.PaulenStoryFraming?.trim(element);
           if (cutout) {
@@ -174,8 +215,7 @@
         if (!sharingUnavailable()) prepareFile(item).catch(() => {});
       }, { once: true });
     }
-    host.hidden = false;
-    host.setAttribute('aria-busy', 'true');
+    showFeedback('Abriendo tu sorpresa…', true);
     host.append(element);
     shareButton.hidden = false;
     downloadButton.hidden = false;

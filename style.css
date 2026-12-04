@@ -179,6 +179,13 @@ dialog{border:0;color:var(--ink);background:var(--paper);padding:20px;width:calc
   object-fit: contain;
 }
 .story-media img { pointer-events: none; }
+.story-media > * { grid-area: 1 / 1; }
+.story-media :is(.story-loader, .story-loading) { z-index: 1; pointer-events: none; }
+.story-media .story-loader {
+  width: 84px;
+  height: 84px;
+  image-rendering: pixelated;
+}
 .story-media .story-cutout {
   display: block;
   width: min(91%, 360px);
