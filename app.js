@@ -15,7 +15,6 @@
   let activeFilter = 'all';
   let activeCategory = null;
   let currentId = null;
-  let choosing = false;
   let toastTimer;
   let storageWarning = false;
   let lastDay = E.todayKey();
@@ -31,7 +30,8 @@
   let cloudCanOpen = false;
   let cloudVersion = 0;
   let cloudRevision = 0;
-  let opening = false;
+  let opening = null;
+  let storyVersion = 0;
   let favoriting = false;
   let splashTimer;
   let splashHideTimer;
@@ -45,6 +45,7 @@
     splashHideTimer = setTimeout(() => { splash.hidden = true; }, 400);
   }
   function startSplash() {
+    storyVersion += 1;
     clearTimeout(splashTimer);
     clearTimeout(splashHideTimer);
     [surpriseDialog, settingsDialog].forEach((dialog) => { if (dialog.open) dialog.close(); });
@@ -164,25 +165,41 @@
     presentSurprise(id, memoryById.get(id));
   }
 
-  function presentSurprise(id, memory) {
+  function prepareStory(id, memory) {
     const category = categoryById.get(memory.categoryId);
+    const sameStory = surpriseDialog.open && currentId === id;
     currentId = id;
     $('#surprise-title').textContent = memoryNumbers.get(id) + ' / ' + memories.length;
     $('#story-category').textContent = category.label;
     surpriseDialog.dataset.tone = category.tone;
-    const date = new Date(state.opened[id] + 'T12:00:00Z');
-    $('#opened-date').textContent = new Intl.DateTimeFormat('es-ES', {day:'numeric', month:'short'}).format(date);
+    const openedOn = state.opened[id];
+    $('#opened-date').textContent = openedOn ? new Intl.DateTimeFormat('es-ES', {day:'numeric', month:'short'})
+      .format(new Date(openedOn + 'T12:00:00Z')) : '';
     updateFavorite();
-    render();
+    if (!sameStory) window.PaulenStories.clear();
     if (!surpriseDialog.open) surpriseDialog.showModal();
+    surpriseDialog.scrollTop = 0;
+    return category;
+  }
+
+  function presentSurprise(id, memory) {
+    const category = prepareStory(id, memory);
     window.PaulenStoryMedia.show({ ...memory, title: category.label });
     window.PaulenStories.present({ duration: 8000 });
-    surpriseDialog.scrollTop = 0;
+    render();
+  }
+
+  function presentLoadingStory(id) {
+    prepareStory(id, memoryById.get(id));
+    $('#favorite-button').disabled = true;
+    window.PaulenStoryMedia.loading('Abriendo tu sorpresa…');
+    window.PaulenStories.present({ duration: 8000 });
   }
   function updateFavorite() {
     const favorite = state.favorites.includes(currentId);
     $('#favorite-button').setAttribute('aria-pressed', String(favorite));
     $('#favorite-button').setAttribute('aria-label', favorite ? 'Quitar de favoritas' : 'Guardar en favoritas');
+    $('#favorite-button').disabled = Boolean(cloudMode && (opening || favoriting || !Object.hasOwn(state.opened, currentId)));
   }
 
   function setCloudVisible(visible) {
@@ -194,9 +211,11 @@
 
   function clearCloud() {
     cloudVersion += 1;
+    storyVersion += 1;
     if (surpriseDialog.open) surpriseDialog.close();
     if (settingsDialog.open) settingsDialog.close();
     window.PaulenStoryMedia.clear();
+    window.PaulenStories.clear();
     setCloudVisible(false);
     setCatalog([], []);
     state.opened = {};
@@ -239,35 +258,64 @@
   }
 
   async function openCloudMemory(id) {
-    if (!cloudReady || opening || !memoryIds.has(id)) return;
+    if (!cloudReady || !memoryIds.has(id)) return;
+    if (opening) {
+      if (!surpriseDialog.open) toast('Un momento, estamos terminando de abrir la sorpresa anterior.');
+      return;
+    }
     const version = cloudVersion;
-    opening = true;
+    const job = { version, storyVersion: ++storyVersion, id, confirmed: false };
+    opening = job;
     grid.setAttribute('aria-busy', 'true');
+    // Paint the dialog in the tap's task. Neither the open RPC nor URL signing
+    // needs to finish before Paulen sees a response.
+    presentLoadingStory(id);
+    const visible = () => version === cloudVersion && job.storyVersion === storyVersion &&
+      currentId === id && surpriseDialog.open;
     try {
       const result = await cloud.open(id);
       if (version !== cloudVersion) return;
       if (!result?.ok) {
-        toast({ 'daily-limit': 'La sorpresa de hoy ya es tuya. Mañana puedes elegir otra. ♡',
+        const message = { 'daily-limit': 'La sorpresa de hoy ya es tuya. Mañana puedes elegir otra. ♡',
           'not-started': 'Tu año de sorpresas aún no ha empezado.',
-          'year-complete': 'Puedes volver a las sorpresas que ya abriste.' }[result?.reason] || 'No encontramos esa sorpresa.');
+          'year-complete': 'Puedes volver a las sorpresas que ya abriste.' }[result?.reason] || 'No encontramos esa sorpresa.';
+        if (visible()) window.PaulenStoryMedia.error(message);
         await loadCloudCatalog(version);
         return;
       }
       const memory = result.memory;
       if (!memory || memory.id !== id || memory.categoryId !== memoryById.get(id).categoryId ||
           !['image', 'video'].includes(memory.type) || !dateKey(result.openedOn)) throw new Error('Invalid memory.');
+      job.confirmed = true;
       cloudRevision += 1;
       state.opened[id] = result.openedOn;
       cloudCanOpen = result.canOpenNew === true;
       if (dateKey(result.today)) cloudToday = result.today;
+      // Only a confirmed server response marks a circle as opened. Closing a
+      // pending dialog does not undo a successful open or start another one.
       render();
+      if (!visible()) return;
       const src = await cloud.signedUrl(memory.storagePath);
-      if (version !== cloudVersion) return;
+      if (!visible()) return;
       presentSurprise(id, { id, categoryId: memory.categoryId, type: memory.type, format: memory.format,
         filename: memory.filename, alt: memory.alt, src });
     } catch (error) {
-      if (version === cloudVersion) await cloudFailure(error, 'No se pudo abrir la sorpresa. Inténtalo de nuevo.');
-    } finally { opening = false; grid.removeAttribute('aria-busy'); }
+      if (version !== cloudVersion) return;
+      if (error.status === 401 || error.status === 403 || error.code === '42501') {
+        await cloudFailure(error, 'No se pudo abrir la sorpresa. Inténtalo de nuevo.');
+      } else {
+        const message = 'No se pudo abrir la sorpresa. Cierra y vuelve a intentarlo.';
+        if (visible()) window.PaulenStoryMedia.error(message);
+        // A dropped response may still have committed on the server.
+        if (!job.confirmed) await loadCloudCatalog(version).catch(() => {});
+      }
+    } finally {
+      if (opening === job) {
+        opening = null;
+        grid.removeAttribute('aria-busy');
+        if (surpriseDialog.open) updateFavorite();
+      }
+    }
   }
   function showSettings(reminder) {
     if (cloudMode && (!cloudReady || opening)) return;
@@ -280,43 +328,27 @@
 
   grid.addEventListener('click', (event) => {
     const button = event.target.closest('[data-id]');
-    if (!button || choosing) return;
+    if (!button || surpriseDialog.open || settingsDialog.open || document.body.classList.contains('is-entering')) return;
     const id = Number(button.dataset.id);
-    const allowed = cloudMode ? Object.hasOwn(state.opened, id) || cloudCanOpen : E.canOpen(state, id, undefined, memoryIds);
-    if (!allowed || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      showSurprise(id);
-      return;
-    }
-    choosing = true;
-    button.classList.add('is-pressed');
-    setTimeout(() => {
-      choosing = false;
-      button.classList.remove('is-pressed');
-      if (button.isConnected && !surpriseDialog.open && !settingsDialog.open && !document.body.classList.contains('is-entering')) {
-        showSurprise(id);
-      }
-    }, 100);
+    showSurprise(id);
   });
   $('#random-button').addEventListener('click', () => {
-    if (choosing) return;
+    if (surpriseDialog.open || settingsDialog.open || document.body.classList.contains('is-entering')) return;
     if (!storageWarning) readState();
     const candidates = activeCategory ? new Set(memories.filter((memory) => memory.categoryId === activeCategory).map(({ id }) => id)) : memoryIds;
     const pending = cloudMode ? [...candidates].filter((id) => !Object.hasOwn(state.opened, id)) : null;
     const id = cloudMode ? pending[Math.floor(Math.random() * pending.length)] ?? null : E.randomUnopened(state, undefined, candidates);
     if (id === null) { toast('Ya has abierto todos los recuerdos de esta vista. ♡'); return; }
-    const canOpen = cloudMode ? cloudCanOpen : E.canOpen(state, id, undefined, memoryIds);
-    if (!canOpen) { showSurprise(id); return; }
-    choosing = true;
-    $('#random-button').classList.add('is-choosing');
-    setTimeout(() => { choosing = false; $('#random-button').classList.remove('is-choosing'); showSurprise(id); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 380);
+    showSurprise(id);
   });
   document.querySelectorAll('[data-filter]').forEach((button) => button.addEventListener('click', () => { activeFilter = button.dataset.filter; render(); }));
   $('#show-all').addEventListener('click', () => { activeFilter = 'all'; activeCategory = null; render(); });
   $('#favorite-button').addEventListener('click', async () => {
     if (cloudMode) {
-      if (!cloudReady || favoriting || currentId === null) return;
+      if (!cloudReady || opening || favoriting || currentId === null || !surpriseDialog.open) return;
       const version = cloudVersion;
       favoriting = true;
+      updateFavorite();
       try {
         const result = await cloud.setFavorite(currentId, !state.favorites.includes(currentId));
         if (version !== cloudVersion) return;
@@ -327,7 +359,10 @@
         render();
       } catch (error) {
         if (version === cloudVersion) await cloudFailure(error, 'No se pudo guardar en favoritos.');
-      } finally { favoriting = false; }
+      } finally {
+        favoriting = false;
+        if (surpriseDialog.open) updateFavorite();
+      }
       return;
     }
     if (!storageWarning) readState();
@@ -361,8 +396,11 @@
     dialog.addEventListener('close', () => { if (dialog.contains($('#toast'))) document.body.append($('#toast')); });
   });
   surpriseDialog.addEventListener('close', () => {
+    if (surpriseDialog.open) return;
+    storyVersion += 1;
     const tile = grid.querySelector('[data-id="' + currentId + '"]');
     if (tile) tile.focus({preventScroll:true});
+    currentId = null;
   });
   $('#reset-button').addEventListener('click', () => { $('#reset-confirm').hidden = false; $('#confirm-reset').focus(); });
   $('#cancel-reset').addEventListener('click', () => { $('#reset-confirm').hidden = true; });

@@ -83,12 +83,31 @@
     }
     host.replaceChildren();
     host.hidden = true;
+    host.removeAttribute('aria-busy');
     delete dialog.dataset.storyFormat;
     shareButton.hidden = true;
     downloadButton.hidden = true;
+    downloadButton.disabled = false;
+    status.classList.remove('sr-only');
     setStatus();
     window.PaulenStories?.resume(loadingPause);
     updateSharingState();
+  }
+
+  function showState(message, busy) {
+    clear();
+    const label = document.createElement('p');
+    label.className = 'story-loading';
+    label.textContent = message;
+    label.setAttribute('aria-hidden', 'true');
+    host.append(label);
+    host.hidden = false;
+    host.setAttribute('aria-busy', String(busy));
+    // The live region is outside the busy media container, so loading/error
+    // feedback remains available immediately to assistive technology.
+    setStatus(message);
+    status.classList.add('sr-only');
+    window.PaulenStories?.pause(loadingPause);
   }
 
   function show(source) {
@@ -111,6 +130,7 @@
     element.className = video ? 'story-video' : 'story-image';
     element.addEventListener('error', () => {
       if (current !== item) return;
+      host.setAttribute('aria-busy', 'false');
       element.hidden = true;
       shareButton.hidden = true;
       downloadButton.hidden = true;
@@ -125,6 +145,9 @@
       element.controls = true;
       element.playsInline = true;
       element.preload = 'metadata';
+      element.addEventListener('loadedmetadata', () => {
+        if (current === item) host.setAttribute('aria-busy', 'false');
+      }, { once: true });
       element.setAttribute('aria-label', source.alt || source.title || 'Vídeo del recuerdo');
       const poster = mediaUrl(source.poster);
       if (poster) element.poster = poster.href;
@@ -135,6 +158,7 @@
       window.PaulenStories?.pause(loadingPause);
       element.addEventListener('load', () => {
         if (current !== item) return;
+        host.setAttribute('aria-busy', 'false');
         if (source.format !== 'artwork' && /\.(png|webp)$/i.test(item.filename)) {
           const cutout = window.PaulenStoryFraming?.trim(element);
           if (cutout) {
@@ -151,6 +175,7 @@
       }, { once: true });
     }
     host.hidden = false;
+    host.setAttribute('aria-busy', 'true');
     host.append(element);
     shareButton.hidden = false;
     downloadButton.hidden = false;
@@ -278,5 +303,9 @@
 
   dialog.addEventListener('close', () => { if (!dialog.open) clear(); });
   setStatus();
-  window.PaulenStoryMedia = Object.freeze({ show, clear });
+  window.PaulenStoryMedia = Object.freeze({
+    show, clear,
+    loading: message => showState(message || 'Abriendo tu sorpresa…', true),
+    error: message => showState(message || 'No se pudo cargar este recuerdo.', false)
+  });
 })();

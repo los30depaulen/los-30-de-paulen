@@ -53,6 +53,15 @@
     if (dialog.open) dialog.close();
   }
 
+  function clear() {
+    stop(performance.now());
+    story = null;
+    gesture = null;
+    pauses.clear();
+    fill.style.transform = 'scaleX(0)';
+    progress.setAttribute('aria-valuenow', '0');
+  }
+
   function schedule(time) {
     if (!available() || frame !== null) return;
     const video = story.video;
@@ -165,12 +174,7 @@
 
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
-    stop(performance.now());
-    story = null;
-    gesture = null;
-    pauses.clear();
-    fill.style.transform = 'scaleX(0)';
-    progress.setAttribute('aria-valuenow', '0');
+    clear();
   });
 
   document.addEventListener('visibilitychange', () => {
@@ -178,5 +182,5 @@
     else resume('hidden');
   });
 
-  window.PaulenStories = Object.freeze({ present, pause, resume });
+  window.PaulenStories = Object.freeze({ present, pause, resume, clear });
 })();

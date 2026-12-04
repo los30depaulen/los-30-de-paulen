@@ -10,19 +10,19 @@
   <link rel="apple-touch-icon" href="assets/paulen-icon.png">
   <link rel="manifest" href="app.webmanifest">
   <link rel="preload" as="image" href="assets/paulen-wordmark.png">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
   <script src="engine.js" defer></script>
 
 
 
   <script src="calendar.js" defer></script>
   <script src="intro.js" defer></script>
-  <script src="story.js" defer></script>
+  <script src="story.js?v=2" defer></script>
   <script src="story-framing.js" defer></script>
-  <script src="story-media.js" defer></script>
+  <script src="story-media.js?v=2" defer></script>
   <script src="paulen-cloud-config.js" defer></script>
   <script src="paulen-cloud.js" defer></script>
-  <script src="app.js" defer></script>
+  <script src="app.js?v=2" defer></script>
 </head>
 <body class="is-entering">
   <div id="splash" class="splash" role="region" aria-label="Introducción de Paulen">
@@ -94,14 +94,14 @@
 
   <dialog id="surprise-dialog" class="surprise-dialog" aria-label="Sorpresa a pantalla completa">
     <div class="story-progress" id="story-progress" role="progressbar" aria-label="Tiempo de la historia" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="story-segment-fill" aria-hidden="true"></span></div>
-    <div class="dialog-heading story-heading"><div class="story-person"><span class="story-avatar" aria-hidden="true"></span><span id="story-category"></span></div><span id="surprise-title" class="sr-only"></span><button class="icon-button close-dialog" aria-label="Cerrar sorpresa" autofocus><img src="assets/icons/x.svg" alt="" width="23" height="23"></button></div>
+    <div class="dialog-heading story-heading"><div class="story-person" tabindex="-1" autofocus><span class="story-avatar" aria-hidden="true"></span><span id="story-category"></span></div><span id="surprise-title" class="sr-only"></span><button class="icon-button close-dialog" aria-label="Cerrar sorpresa"><img src="assets/icons/x.svg" alt="" width="23" height="23"></button></div>
     <div class="message-paper" id="message-paper"><div id="story-media" class="story-media"></div></div>
     <div class="story-bottom">
       <div class="story-middle">
         <div class="story-actions">
           <button id="favorite-button" class="favorite-button" aria-label="Guardar en favoritas" aria-pressed="false"><img src="assets/icons/heart.svg" id="favorite-icon" alt="" width="23" height="23"></button>
-          <button id="share-button" class="story-share" type="button" aria-label="Compartir" title="Compartir" hidden><img src="assets/icons/share.svg" alt="" width="19" height="19"></button>
-          <button id="download-button" class="story-share" type="button" aria-label="Descargar" title="Descargar" hidden><img src="assets/icons/download.svg" alt="" width="19" height="19"></button>
+          <button id="share-button" class="story-share" type="button" aria-label="Compartir" title="Compartir" hidden><img src="assets/icons/share.svg" alt="" width="23" height="23"></button>
+          <button id="download-button" class="story-share" type="button" aria-label="Descargar" title="Descargar" hidden><img src="assets/icons/download.svg" alt="" width="23" height="23"></button>
         </div>
         <p id="opened-date"></p>
         <p id="story-media-status" class="story-media-status" role="status"></p>
