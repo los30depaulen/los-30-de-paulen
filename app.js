@@ -35,6 +35,16 @@
   let favoriting = false;
   let splashTimer;
   let splashHideTimer;
+  const reminderTime = $('#reminder-time');
+  const push = cloud && window.PaulenPush?.create({
+    cloud,
+    publicKey: window.PAULEN_PUSH_PUBLIC_KEY || window.PaulenCloudConfig?.pushPublicKey,
+    section: $('#push-controls'),
+    button: $('#push-button'),
+    status: $('#push-status'),
+    time: reminderTime,
+    onTime: (time) => { state.reminder.time = time; }
+  });
 
   function finishSplash() {
     clearTimeout(splashTimer);
@@ -174,7 +184,7 @@
     }
     for (const button of document.querySelectorAll('[data-filter]')) button.setAttribute('aria-pressed', String(button.dataset.filter === activeFilter));
     for (const radio of document.querySelectorAll('input[name="mode"]')) radio.checked = state.mode === radio.value;
-    $('#reminder-time').value = state.reminder.time;
+    reminderTime.value = state.reminder.time;
   }
 
   function showSurprise(id) {
@@ -239,6 +249,7 @@
   function clearCloud() {
     cloudVersion += 1;
     storyVersion += 1;
+    push?.reset();
     if (surpriseDialog.open) surpriseDialog.close();
     if (settingsDialog.open) settingsDialog.close();
     window.PaulenStoryMedia.clear();
@@ -247,6 +258,7 @@
     setCatalog([], []);
     state.opened = {};
     state.favorites = [];
+    state.reminder = E.createState().reminder;
     cloudCanOpen = false;
     cloudToday = undefined;
     activeFilter = 'all';
@@ -351,6 +363,7 @@
     if (!settingsDialog.open) settingsDialog.showModal();
     settingsDialog.scrollTop = 0;
     $('#reminder-section').scrollIntoView({block:'start', behavior:'smooth'});
+    push?.refresh();
   }
 
   grid.addEventListener('click', (event) => {
@@ -404,9 +417,10 @@
     state.mode = radio.value; saveState(); render();
     toast(state.mode === 'demo' ? 'Modo prueba: todas las sorpresas están disponibles.' : 'Una nueva al día. Las que ya abriste siguen siendo tuyas.');
   }));
-  $('#reminder-time').addEventListener('change', (event) => {
+  reminderTime.addEventListener('change', (event) => {
     if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(event.target.value)) { event.target.value = state.reminder.time; return; }
     state.reminder.time = event.target.value; saveState();
+    push?.changeTime();
   });
   $('#calendar-button').addEventListener('click', () => {
     if (!window.PaulenCalendar || !window.PaulenCalendar.download(state.reminder.time, location.href.split('#')[0])) { toast('El año de sorpresas ha terminado. Puedes seguir leyendo tus mensajes.'); return; }
@@ -456,7 +470,6 @@
     state.mode = 'daily';
     $('.mode-options').hidden = true;
     $('.about-demo').hidden = true;
-    $('.settings-footnote').textContent = 'Importa el archivo y activa los avisos de tu calendario.';
     $('#cloud-signout').hidden = false;
     submit.disabled = true;
 

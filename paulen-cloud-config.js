@@ -1,1 +1,1 @@
-window.PaulenCloudConfig = Object.freeze({"url":"https://hcvckchimeoouyfkxgkg.supabase.co","key":"sb_publishable_YZOq7af8zifjw6I1ec2oKA_jyyxmUSY"});
+window.PaulenCloudConfig = Object.freeze({"url":"https://hcvckchimeoouyfkxgkg.supabase.co","key":"sb_publishable_YZOq7af8zifjw6I1ec2oKA_jyyxmUSY","pushPublicKey":"BHMhYL5KSxRgJkLn-bEcCT7FJ4qVt14A11lE6fb84RW2xWWjbaEuBEwrwmp32-H5hWvrngO08naagEPMt2s9vGw"});

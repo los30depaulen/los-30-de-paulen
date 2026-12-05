@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="assets/paulen-icon.png">
   <link rel="manifest" href="app.webmanifest">
   <link rel="preload" as="image" href="assets/paulen-wordmark.png">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
   <script src="engine.js" defer></script>
 
 
@@ -20,9 +20,10 @@
   <script src="story.js?v=2" defer></script>
   <script src="story-framing.js" defer></script>
   <script src="story-media.js?v=3" defer></script>
-  <script src="paulen-cloud-config.js" defer></script>
-  <script src="paulen-cloud.js" defer></script>
-  <script src="app.js?v=4" defer></script>
+  <script src="paulen-cloud-config.js?v=2" defer></script>
+  <script src="paulen-cloud.js?v=2" defer></script>
+  <script src="push.js" defer></script>
+  <script src="app.js?v=5" defer></script>
 </head>
 <body class="is-entering">
   <div id="splash" class="splash" role="region" aria-label="Introducción de Paulen">
@@ -114,7 +115,17 @@
       <label class="mode-option"><input type="radio" name="mode" value="demo"><span><strong>Todas <span class="tiny-badge">PRUEBA</span></strong><small>Abre las que quieras.</small></span></label>
       <label class="mode-option"><input type="radio" name="mode" value="daily"><span><strong>Una al día</strong><small>Las abiertas se quedan contigo.</small></span></label>
     </fieldset>
-    <section class="reminder-section" id="reminder-section"><h3>Recuérdamelo.</h3><label class="reminder-time" for="reminder-time">A las <input id="reminder-time" type="time" value="10:00" required></label><button class="secondary-button" id="calendar-button">Añadir al calendario</button><p class="settings-footnote">Importa el archivo y activa los avisos de tu calendario. Esta prueba no envía notificaciones propias.</p></section>
+    <section class="reminder-section" id="reminder-section">
+      <h3>Recuérdamelo.</h3>
+      <label class="reminder-time" for="reminder-time">Hora de Madrid <input id="reminder-time" type="time" value="10:00" required></label>
+      <div class="push-controls" id="push-controls" hidden>
+        <button class="secondary-button" id="push-button" type="button" aria-describedby="push-description">Activar notificaciones</button>
+        <p class="settings-footnote" id="push-description">Después, cada dos horas hasta que abras una sorpresa nueva ese día.</p>
+        <p class="push-status" id="push-status" role="status"></p>
+      </div>
+      <button class="secondary-button" id="calendar-button" type="button">Añadir al calendario</button>
+      <p class="settings-footnote">Importa el archivo y activa los avisos de tu calendario.</p>
+    </section>
     <button id="cloud-signout" class="text-button cloud-signout" type="button" hidden>Cerrar sesión</button>
     <details class="about-demo"><summary>Sobre la prueba</summary><p>Fotos, vídeos y categorías de ejemplo. Tu progreso se guarda en este navegador. El modo diario permite una nueva al día, del 17/11/2026 al 16/11/2027, con hora de Madrid. Los días no se acumulan. Lo abierto hoy en prueba cuenta al activar el modo diario.</p><button class="text-button danger" id="reset-button">Empezar de nuevo</button><div id="reset-confirm" hidden><p>Se borrarán las abiertas y las favoritas de este navegador.</p><button class="secondary-button danger" id="confirm-reset">Borrar el progreso de prueba</button><button class="text-button" id="cancel-reset">Conservarlo</button></div></details>
   </dialog>

@@ -162,6 +162,11 @@
     session, signIn, signOut, signedUrl,
     catalog: () => rpc('paulen_list', {}),
     open: (id) => rpc('paulen_open', { p_memory_id: id }),
-    setFavorite: (id, value) => rpc('paulen_set_favorite', { p_memory_id: id, p_favorite: value })
+    setFavorite: (id, value) => rpc('paulen_set_favorite', { p_memory_id: id, p_favorite: value }),
+    pushStatus: (endpoint) => rpc('paulen_push_status', { p_endpoint: endpoint }),
+    pushEnable: (subscription, time, previous = null) => rpc('paulen_push_enable', {
+      p_subscription: subscription, p_time: time, p_previous_endpoint: previous
+    }),
+    pushDisable: (endpoint) => rpc('paulen_push_disable', { p_endpoint: endpoint })
   });
 })();

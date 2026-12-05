@@ -279,3 +279,8 @@ html[data-cloud-required]:not(.has-cloud-session) [data-cloud-private] { display
 @media (max-height:570px) {
   .message-paper { padding: 8px 0; }
 }
+
+.push-controls { margin-bottom: 16px; }
+.push-controls .settings-footnote { margin-top: 7px; }
+.push-status { margin-top: 6px; color: #515a45; font-size: 11px; line-height: 1.65; }
+.push-status:empty { display: none; }
