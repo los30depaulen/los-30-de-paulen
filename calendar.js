@@ -11,6 +11,9 @@
   var formatter = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit'
   });
+  var madridHour = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Madrid', hour: '2-digit', hourCycle: 'h23'
+  });
   var encoder = new TextEncoder();
 
   function localDay(date) {
@@ -56,15 +59,40 @@
     return parsed.href;
   }
 
-  function createICS(time, url, date) {
+  function dayDate(day) {
+    if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+    var date = new Date(day + 'T00:00:00Z');
+    return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== day ? null : date;
+  }
+
+  function compactDay(day) { return day.replace(/-/g, ''); }
+
+  function lastSunday(year, month) {
+    var date = new Date(String(year).padStart(4, '0') + '-' + String(month + 1).padStart(2, '0') + '-01T00:00:00Z');
+    date.setUTCDate(0);
+    date.setUTCDate(date.getUTCDate() - date.getUTCDay());
+    return date.toISOString().slice(0, 10);
+  }
+
+  function createICS(time, url, date, range) {
     if (typeof time !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) {
       throw new RangeError('Elige una hora válida en formato HH:mm.');
     }
     var now = date === undefined ? new Date() : new Date(date);
     if (Number.isNaN(now.getTime())) throw new RangeError('La fecha no es válida.');
+    var first = range ? range.startDate : FIRST_DAY;
+    var last = range ? range.endDate : LAST_DAY;
+    var firstDate = dayDate(first);
+    var lastDate = dayDate(last);
+    if (!firstDate || !lastDate || last < first) throw new RangeError('El periodo de sorpresas no es válido.');
     var today = localDay(now);
-    if (today > LAST_DAY) return null;
-    var start = today < FIRST_DAY ? FIRST_DAY : today;
+    if (today > last) return null;
+    var start = today < first ? first : today;
+    var days = (lastDate - firstDate) / 86400000 + 1;
+    var zoneYear = Math.max(1, firstDate.getUTCFullYear() - 1);
+    // At local midnight Madrid has the same offset as at noon on the final day.
+    var offset = Number(madridHour.format(new Date(last + 'T12:00:00Z'))) - 12;
+    var until = compactDay(last) + 'T' + String(23 - offset).padStart(2, '0') + '5959Z';
     var href = safeURL(url);
     var compactTime = time.replace(':', '') + '00';
     var stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
@@ -75,7 +103,7 @@
     var lines = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//Para Paulen//365 sorpresas//ES',
+      'PRODID:-//Para Paulen//' + days + ' sorpresas//ES',
       'CALSCALE:GREGORIAN',
       'X-WR-CALNAME:Para Paulen',
       'X-WR-TIMEZONE:Europe/Madrid',
@@ -83,14 +111,14 @@
       'TZID:Europe/Madrid',
       'X-LIC-LOCATION:Europe/Madrid',
       'BEGIN:DAYLIGHT',
-      'DTSTART:20260329T020000',
+      'DTSTART:' + compactDay(lastSunday(zoneYear, 3)) + 'T020000',
       'TZOFFSETFROM:+0100',
       'TZOFFSETTO:+0200',
       'TZNAME:CEST',
       'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU',
       'END:DAYLIGHT',
       'BEGIN:STANDARD',
-      'DTSTART:20261025T030000',
+      'DTSTART:' + compactDay(lastSunday(zoneYear, 10)) + 'T030000',
       'TZOFFSETFROM:+0200',
       'TZOFFSETTO:+0100',
       'TZNAME:CET',
@@ -98,18 +126,22 @@
       'END:STANDARD',
       'END:VTIMEZONE',
       'BEGIN:VEVENT',
-      'UID:paulen-365-20261117-' + time.replace(':', '') + '@regalo.local',
+      'UID:paulen-' + days + '-' + compactDay(first) + '-' + time.replace(':', '') + '@regalo.local',
       'DTSTAMP:' + stamp,
-      'DTSTART;TZID=Europe/Madrid:' + start.replace(/-/g, '') + 'T' + compactTime,
+      'DTSTART;TZID=Europe/Madrid:' + compactDay(start) + 'T' + compactTime,
       'DURATION:PT5M',
-      // The upper bound is the final second of November 16 in Madrid (CET).
-      'RRULE:FREQ=DAILY;UNTIL=20271116T225959Z'
+      'RRULE:FREQ=DAILY;UNTIL=' + until
     ];
 
     // 02:xx does not exist on the spring clock change. A recurrence skips
     // nonexistent times, so explicitly include 03:xx that day in UTC.
-    if (time.slice(0, 2) === '02' && start <= '2027-03-28') {
-      lines.push('RDATE:20270328T01' + time.slice(3) + '00Z');
+    if (time.slice(0, 2) === '02') {
+      for (var year = Number(start.slice(0, 4)); year <= lastDate.getUTCFullYear(); year += 1) {
+        var transition = lastSunday(year, 3);
+        if (start <= transition && transition <= last) {
+          lines.push('RDATE:' + compactDay(transition) + 'T01' + time.slice(3) + '00Z');
+        }
+      }
     }
 
     lines.push('SUMMARY:' + escapeText('Una sorpresa para Paulen'));
@@ -128,8 +160,8 @@
     return lines.map(foldLine).join('\r\n') + '\r\n';
   }
 
-  function download(time, url) {
-    var content = createICS(time, url);
+  function download(time, url, range) {
+    var content = createICS(time, url, undefined, range);
     if (!content || typeof document === 'undefined') return false;
     var blob = new Blob([content], { type: 'text/calendar;charset=utf-8' });
     var objectURL = URL.createObjectURL(blob);

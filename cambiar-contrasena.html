@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>Cambiar contraseña · Paulen</title>
+  <link rel="stylesheet" href="style.css?v=6">
+  <script src="paulen-cloud-config.js?v=2" defer></script>
+  <script src="recuperar.js" defer></script>
+</head>
+<body>
+  <main class="mobile-page password-page">
+    <h1>Cambiar contraseña</h1>
+    <form id="request-password" hidden>
+      <label for="recovery-email">Correo de la cuenta</label>
+      <input id="recovery-email" type="email" autocomplete="email" required>
+      <button class="secondary-button" type="submit">Enviar enlace de recuperación</button>
+    </form>
+    <form id="save-password" hidden>
+      <label for="new-password">Nueva contraseña</label>
+      <input id="new-password" type="password" autocomplete="new-password" minlength="12" required>
+      <label for="confirm-password">Repite la contraseña</label>
+      <input id="confirm-password" type="password" autocomplete="new-password" minlength="12" required>
+      <button class="secondary-button" type="submit">Guardar contraseña</button>
+    </form>
+    <button class="secondary-button" id="finish-recovery" type="button" hidden>Activar acceso</button>
+    <p id="recovery-status" role="status"></p>
+    <a class="text-button" href="./">Volver al regalo</a>
+  </main>
+</body>
+</html>

@@ -300,3 +300,17 @@ html[data-cloud-required]:not(.has-cloud-session) [data-cloud-private] { display
 .push-controls .settings-footnote { margin-top: 7px; }
 .push-status { margin-top: 6px; color: #515a45; font-size: 11px; line-height: 1.65; }
 .push-status:empty { display: none; }
+.daily-availability {
+  margin: -7px 0 8px;
+  color: #625e59;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.password-page { padding-top: max(42px, env(safe-area-inset-top)); padding-bottom: 32px; }
+.password-page h1 { font-size: 30px; font-weight: 400; margin-bottom: 24px; }
+.password-page form { display: grid; gap: 10px; }
+.password-page label, .password-page p { font-size: 14px; }
+.password-page input { width: 100%; padding: 11px 12px; border: 1px solid #d5d3c8; border-radius: 8px; background: #fff; }
+.password-page .secondary-button { margin-top: 6px; }
+.password-page p { margin: 14px 0; line-height: 1.5; }
+.password-page a { display: inline-block; }

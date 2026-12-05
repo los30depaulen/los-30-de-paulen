@@ -27,7 +27,9 @@
   const cloudForm = $('#cloud-form');
   let cloudReady = false;
   let cloudToday;
+  let cloudGiftWindow;
   let cloudCanOpen = false;
+  let cloudAvailableNew = null;
   let cloudVersion = 0;
   let cloudRevision = 0;
   let opening = null;
@@ -178,6 +180,17 @@
     const dateLabel = new Intl.DateTimeFormat('es-ES', {weekday:'long', day:'numeric', month:'long', timeZone:'Europe/Madrid'}).format(date);
     $('#today-date').textContent = dateLabel[0].toUpperCase() + dateLabel.slice(1);
     $('#today-date').dateTime = today;
+    const availability = $('#daily-availability');
+    const available = cloudAvailableNew;
+    availability.hidden = !cloudReady || available === null;
+    if (!availability.hidden) {
+      let message = 'Hoy ya estás al día.';
+      if (available === 1) message = 'Tienes 1 sorpresa para abrir.';
+      else if (available > 1) message = `Tienes ${available} sorpresas para abrir.`;
+      else if (memories.length > 0 && count === memories.length) message = 'Ya abriste todas tus sorpresas.';
+      else if (cloudGiftWindow && today < cloudGiftWindow.startDate) message = 'Tu primera sorpresa llegará pronto.';
+      if (availability.textContent !== message) availability.textContent = message;
+    }
     const fragment = document.createDocumentFragment();
     const favorites = new Set(state.favorites);
     const visibleMemories = memories.filter(({ id, categoryId }) => {
@@ -289,7 +302,9 @@
     state.favorites = [];
     state.reminder = E.createState().reminder;
     cloudCanOpen = false;
+    cloudAvailableNew = null;
     cloudToday = undefined;
+    cloudGiftWindow = undefined;
     activeFilter = 'all';
     currentId = null;
     render();
@@ -297,6 +312,15 @@
 
   function dateKey(value) {
     return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value));
+  }
+
+  function applyCloudAllowance(result) {
+    const preview = result.previewMode === true || result.mode === 'demo';
+    const amount = !preview && Number.isSafeInteger(result.availableNew) && result.availableNew >= 0
+      ? result.availableNew : null;
+    const daily = !preview && (cloudAvailableNew !== null || result.previewMode === false || result.mode === 'daily');
+    cloudCanOpen = amount === null ? result.canOpenNew === true : amount > 0;
+    cloudAvailableNew = amount ?? (daily ? Number(cloudCanOpen) : null);
   }
 
   async function loadCloudCatalog(version) {
@@ -309,11 +333,14 @@
     setCatalog(safeCategories, result.memories.map(({ id, categoryId }) => ({ id, categoryId })));
     state.opened = Object.fromEntries([...memoryIds].filter((id) => dateKey(result.opened?.[id])).map((id) => [id, result.opened[id]]));
     state.favorites = (result.favorites || []).filter((id) => memoryIds.has(id) && Object.hasOwn(state.opened, id));
-    cloudCanOpen = result.canOpenNew === true;
+    applyCloudAllowance(result);
     cloudToday = dateKey(result.today) ? result.today : undefined;
+    cloudGiftWindow = dateKey(result.startDate) && dateKey(result.endDate) && result.startDate <= result.endDate
+      ? { startDate: result.startDate, endDate: result.endDate } : undefined;
     cloudStatus.textContent = '';
     setCloudVisible(true);
     render();
+    return true;
   }
 
   async function cloudFailure(error, fallback) {
@@ -344,7 +371,7 @@
       const result = await cloud.open(id);
       if (version !== cloudVersion) return;
       if (!result?.ok) {
-        const message = { 'daily-limit': 'La sorpresa de hoy ya es tuya. Mañana puedes elegir otra. ♡',
+        const message = { 'daily-limit': 'Hoy ya estás al día. Mañana llega otra sorpresa. ♡',
           'not-started': 'Tu año de sorpresas aún no ha empezado.',
           'year-complete': 'Puedes volver a las sorpresas que ya abriste.' }[result?.reason] || 'No encontramos esa sorpresa.';
         if (visible()) window.PaulenStoryMedia.error(message);
@@ -357,7 +384,7 @@
       job.confirmed = true;
       cloudRevision += 1;
       state.opened[id] = result.openedOn;
-      cloudCanOpen = result.canOpenNew === true;
+      applyCloudAllowance(result);
       if (dateKey(result.today)) cloudToday = result.today;
       // Only a confirmed server response marks a circle as opened. Closing a
       // pending dialog does not undo a successful open or start another one.
@@ -452,7 +479,7 @@
     push?.changeTime();
   });
   $('#calendar-button').addEventListener('click', () => {
-    if (!window.PaulenCalendar || !window.PaulenCalendar.download(state.reminder.time, location.href.split('#')[0])) { toast('El año de sorpresas ha terminado. Puedes seguir leyendo tus mensajes.'); return; }
+    if (!window.PaulenCalendar || !window.PaulenCalendar.download(state.reminder.time, location.href.split('#')[0], cloudGiftWindow)) { toast('El año de sorpresas ha terminado. Puedes seguir leyendo tus mensajes.'); return; }
     state.reminder.enabled = true; saveState();
     toast('Abre el archivo descargado en tu calendario y confirma el aviso diario. ♡');
   });
@@ -482,9 +509,12 @@
     if (cloudMode) {
       if (!cloudReady || opening || favoriting) return;
       const version = cloudVersion;
-      try { await loadCloudCatalog(version); } catch (error) {
+      try {
+        if (await loadCloudCatalog(version)) lastDay = today;
+      } catch (error) {
         if (version === cloudVersion) await cloudFailure(error, 'No se pudo actualizar el regalo.');
       }
+      return;
     }
     lastDay = today;
     render();

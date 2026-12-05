@@ -10,20 +10,21 @@
   <link rel="apple-touch-icon" href="assets/paulen-icon.png">
   <link rel="manifest" href="app.webmanifest">
   <link rel="preload" as="image" href="assets/paulen-wordmark.png">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
   <script src="engine.js" defer></script>
 
 
 
-  <script src="calendar.js" defer></script>
+  <script src="calendar.js?v=2" defer></script>
   <script src="intro.js" defer></script>
+  <script src="recuperar.js" defer></script>
   <script src="story.js?v=3" defer></script>
   <script src="story-framing.js" defer></script>
   <script src="story-media.js?v=4" defer></script>
   <script src="paulen-cloud-config.js?v=2" defer></script>
   <script src="paulen-cloud.js?v=2" defer></script>
   <script src="push.js" defer></script>
-  <script src="app.js?v=6" defer></script>
+  <script src="app.js?v=7" defer></script>
 </head>
 <body class="is-entering">
   <div id="splash" class="splash" role="region" aria-label="Introducción de Paulen">
@@ -73,6 +74,7 @@
       </section>
       <section class="collection" aria-label="Tus sorpresas">
         <div class="collection-heading"><h2>elige uno.</h2><span id="opened-count">0 <span>/ 0</span></span></div>
+        <p class="daily-availability" id="daily-availability" role="status" hidden></p>
         <div class="collection-toolbar">
           <div class="filters" role="group" aria-label="Filtrar sorpresas">
             <button data-filter="all" aria-pressed="true">Todos</button>
