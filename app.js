@@ -121,22 +121,51 @@
       .sort((a, b) => categoryById.get(a).tone - categoryById.get(b).tone || a.localeCompare(b));
     if (categoryIds.length < 2) return entries;
     const groups = categoryIds.map((id) => entries.filter(({ categoryId }) => categoryId === id));
-    const remaining = groups.map((group) => group.length);
-    // Reserve the available colors along diagonals in the fixed seven columns.
-    // Reserve categories, not individual memories, so filling an earlier gap
-    // never moves a later memory ahead of an earlier one in its category.
+    const columns = 7;
+    const preferredCounts = groups.map(() => 0);
     const slots = entries.map((_, index) => {
-      const group = (Math.floor(index / 7) + index % 7) % groups.length;
-      if (!remaining[group]) return -1;
-      remaining[group] -= 1;
+      const group = (Math.floor(index / columns) + index % columns) % groups.length;
+      preferredCounts[group] += 1;
       return group;
     });
+    const reserved = groups.map((group, index) => Math.min(group.length, preferredCounts[index]));
+    const extras = groups.map((group, index) => group.length - reserved[index]);
+    const remaining = extras.slice();
+    const visited = groups.map(() => 0);
+    const gaps = extras.reduce((total, count) => total + count, 0);
+
+    // Keep each color on its diagonal, spreading scarce colors over the full grid.
+    for (let index = 0; index < slots.length; index += 1) {
+      const group = slots[index];
+      const share = reserved[group] / preferredCounts[group];
+      const previous = visited[group]++;
+      if (Math.round(previous * share) === Math.round((previous + 1) * share)) slots[index] = -1;
+    }
+
+    // Give surplus colors their share of the gaps, favoring a different color
+    // on adjacent tiles. Memories themselves stay in order inside each category.
+    let filled = 0;
+    for (let index = 0; index < slots.length; index += 1) {
+      if (slots[index] >= 0) continue;
+      const column = index % columns;
+      const neighbors = [slots[index - columns], slots[index + columns]];
+      if (column > 0) neighbors.push(slots[index - 1]);
+      if (column < columns - 1) neighbors.push(slots[index + 1]);
+      const winner = remaining.reduce((best, count, group) => {
+        if (!count) return best;
+        const expected = (filled + 1) * extras[group] / gaps;
+        const allocated = extras[group] - count;
+        const matches = neighbors.filter((neighbor) => neighbor === group).length;
+        const score = expected - allocated - matches / 2;
+        return score > best.score ? { group, score } : best;
+      }, { group: -1, score: -Infinity });
+      slots[index] = winner.group;
+      remaining[winner.group] -= 1;
+      filled += 1;
+    }
+
     const offsets = groups.map(() => 0);
-    return slots.map((slot) => {
-      const group = slot < 0 ? remaining.findIndex((count) => count > 0) : slot;
-      if (slot < 0) remaining[group] -= 1;
-      return groups[group][offsets[group]++];
-    });
+    return slots.map((group) => groups[group][offsets[group]++]);
   }
 
   function render() {
@@ -214,7 +243,7 @@
       .format(new Date(openedOn + 'T12:00:00Z')) : '';
     updateFavorite();
     if (!sameStory) window.PaulenStories.clear();
-    if (!surpriseDialog.open) surpriseDialog.showModal();
+    window.PaulenStories.open();
     surpriseDialog.scrollTop = 0;
     return category;
   }

@@ -84,7 +84,7 @@
 
   function updateSharingState() {
     shareButton.disabled = !!shareTask;
-    if (shareTask || (current && waitingItem === current)) {
+    if (current && (shareTask?.item === current || waitingItem === current)) {
       window.PaulenStories?.pause(sharingPause);
     } else {
       window.PaulenStories?.resume(sharingPause);
@@ -94,6 +94,7 @@
   function clear() {
     const previous = current;
     current = null;
+    clearTimeout(previous?.loadTimeout);
     previous?.request.abort();
     waitingItem = null;
     // A native share sheet may outlive this story. Keep it as the only active
@@ -132,6 +133,7 @@
   }
 
   function finishLoading() {
+    clearTimeout(current?.loadTimeout);
     loadingVisual?.remove();
     loadingVisual = null;
     host.setAttribute('aria-busy', 'false');
@@ -166,8 +168,9 @@
     // Keep video controls reachable if the browser waits for a tap before
     // preloading metadata, as can happen on a mobile connection.
     element.hidden = !video;
-    element.addEventListener('error', () => {
-      if (current !== item) return;
+    function fail(message) {
+      if (current !== item || item.failed) return;
+      item.failed = true;
       finishLoading();
       element.hidden = true;
       shareButton.hidden = true;
@@ -176,15 +179,16 @@
       waitingItem = null;
       if (shareTask?.item === item && !shareTask.native) shareTask = null;
       updateSharingState();
-      setStatus('No se ha podido cargar este recuerdo.');
+      setStatus(message);
       window.PaulenStories?.pause(loadingPause);
-    });
+    }
+    element.addEventListener('error', () => fail('No se ha podido cargar este recuerdo.'));
     if (video) {
       element.controls = true;
       element.playsInline = true;
       element.preload = 'metadata';
       element.addEventListener('loadedmetadata', () => {
-        if (current !== item) return;
+        if (current !== item || item.failed) return;
         finishLoading();
         element.hidden = false;
       }, { once: true });
@@ -197,7 +201,7 @@
       if (url.origin !== location.origin && url.protocol === 'https:') element.crossOrigin = 'anonymous';
       window.PaulenStories?.pause(loadingPause);
       element.addEventListener('load', () => {
-        if (current !== item) return;
+        if (current !== item || item.failed) return;
         finishLoading();
         element.hidden = false;
         if (source.format !== 'artwork' && /\.(png|webp)$/i.test(item.filename)) {
@@ -214,6 +218,10 @@
         // prepared for sharing on request, leaving playback bandwidth free.
         if (!sharingUnavailable()) prepareFile(item).catch(() => {});
       }, { once: true });
+      item.loadTimeout = setTimeout(() => {
+        fail('La imagen está tardando demasiado. Cierra y vuelve a intentarlo.');
+        element.removeAttribute('src');
+      }, 25000);
     }
     showFeedback('Abriendo tu sorpresa…', true);
     host.append(element);

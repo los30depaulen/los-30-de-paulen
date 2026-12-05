@@ -7,9 +7,59 @@
   if (!dialog || !fill) return;
 
   const pauses = new Set();
+  const root = document.documentElement;
+  const viewport = window.visualViewport;
   let story = null;
   let frame = null;
   let gesture = null;
+  let touchTimeout;
+  let scrollPosition = null;
+
+  function isZoomed() {
+    return Math.abs((viewport?.scale ?? 1) - 1) > 0.01;
+  }
+
+  function syncViewport() {
+    if (!dialog.open || !viewport) return;
+    const zoomed = isZoomed();
+    dialog.classList.toggle('is-zoomed', zoomed);
+    // Keep the existing layout while the reader is panning a magnified view.
+    if (zoomed || viewport.height <= 0) return;
+    dialog.style.setProperty('--story-viewport-top', `${Math.max(0, viewport.offsetTop)}px`);
+    dialog.style.setProperty('--story-viewport-height', `${Math.ceil(viewport.height)}px`);
+  }
+
+  function unlockViewport() {
+    if (!scrollPosition) return;
+    const { x, y } = scrollPosition;
+    scrollPosition = null;
+    viewport?.removeEventListener('resize', syncViewport);
+    viewport?.removeEventListener('scroll', syncViewport);
+    dialog.classList.remove('is-zoomed');
+    dialog.style.removeProperty('--story-viewport-top');
+    dialog.style.removeProperty('--story-viewport-height');
+    root.classList.remove('is-story-open');
+    root.style.removeProperty('--story-scroll-offset');
+    window.scrollTo({ left: x, top: y, behavior: 'instant' });
+  }
+
+  function open() {
+    if (dialog.open) return;
+    if (!scrollPosition) {
+      scrollPosition = { x: window.scrollX, y: Math.max(0, window.scrollY) };
+      root.style.setProperty('--story-scroll-offset', `${-scrollPosition.y}px`);
+      root.classList.add('is-story-open');
+      viewport?.addEventListener('resize', syncViewport);
+      viewport?.addEventListener('scroll', syncViewport);
+    }
+    try { dialog.showModal(); }
+    catch (error) {
+      unlockViewport();
+      throw error;
+    }
+    syncViewport();
+    requestAnimationFrame(syncViewport);
+  }
 
   function updateClock(time) {
     if (story?.startedAt == null) return;
@@ -56,7 +106,7 @@
   function clear() {
     stop(performance.now());
     story = null;
-    gesture = null;
+    clearTouch();
     pauses.clear();
     fill.style.transform = 'scaleX(0)';
     progress.setAttribute('aria-valuenow', '0');
@@ -141,46 +191,57 @@
     return dy >= minimum && dy > dx * 1.3;
   }
 
-  dialog.addEventListener('touchstart', (event) => {
+  function clearTouch() {
     gesture = null;
-    if (!dialog.open || !story) return;
-    pause('touch');
-    if (event.touches.length !== 1) return;
+    clearTimeout(touchTimeout);
+    resume('touch');
+  }
+
+  dialog.addEventListener('touchstart', (event) => {
+    clearTouch();
+    if (!dialog.open || !story || isZoomed() || event.touches.length !== 1) return;
     const { identifier, clientX, clientY } = event.touches[0];
     if (interactive(event.target, clientY)) return;
     gesture = { identifier, x: clientX, y: clientY };
+    pause('touch');
+    // The browser can take over a touch when its interface moves or opens.
+    touchTimeout = setTimeout(clearTouch, 10000);
   }, { passive: true });
 
   dialog.addEventListener('touchmove', (event) => {
-    if (event.touches.length !== 1) gesture = null;
+    if (isZoomed() || event.touches.length !== 1) clearTouch();
     const touch = event.touches[0];
     if (gesture && touch?.identifier === gesture.identifier && event.cancelable && isDownSwipe(touch, 8)) {
       event.preventDefault();
     }
   }, { passive: false });
 
-  dialog.addEventListener('touchend', (event) => {
-    const touch = Array.from(event.changedTouches).find((item) => item.identifier === gesture?.identifier);
-    const close = event.touches.length === 0 && touch && isDownSwipe(touch, 65);
-    gesture = null;
+  document.addEventListener('touchend', (event) => {
+    if (!gesture) return;
+    const touch = Array.from(event.changedTouches).find((item) => item.identifier === gesture.identifier);
+    const close = event.touches.length === 0 && !isZoomed() && touch && isDownSwipe(touch, 65);
     if (close) closeStory(performance.now());
-    if (event.touches.length === 0) resume('touch');
-  }, { passive: true });
+    if (event.touches.length === 0 || touch) clearTouch();
+  }, { capture: true, passive: true });
 
-  dialog.addEventListener('touchcancel', () => {
-    gesture = null;
-    resume('touch');
-  }, { passive: true });
+  document.addEventListener('touchcancel', clearTouch, { capture: true, passive: true });
+  window.addEventListener('blur', clearTouch);
 
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
     clear();
+    unlockViewport();
   });
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) pause('hidden');
-    else resume('hidden');
+    if (document.hidden) {
+      pause('hidden');
+      clearTouch();
+    } else {
+      syncViewport();
+      resume('hidden');
+    }
   });
 
-  window.PaulenStories = Object.freeze({ present, pause, resume, clear });
+  window.PaulenStories = Object.freeze({ open, present, pause, resume, clear });
 })();
